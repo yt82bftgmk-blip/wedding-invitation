@@ -508,7 +508,7 @@ document.addEventListener("keydown", (e) => {
 
 async function fetchConfig() {
   try {
-    const res = await fetch('/api/config');
+    const res = await fetch(`/api/config?t=${Date.now()}`, { cache: 'no-store' });
     if (res.ok) {
       const data = await res.json();
       weddingConfig = data.wedding;

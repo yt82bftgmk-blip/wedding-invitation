@@ -277,7 +277,7 @@
           </div>
 
           <div id="date-picker-box" class="hidden pt-1 pb-2">
-            <input type="datetime-local" id="cms-date" onchange="handleDateChange(this.value)" class="w-full px-3.5 py-2 rounded-xl border border-[#DFD6C4] bg-[#FAF7F2] text-sm font-medium text-stone-800">
+            <input type="datetime-local" id="cms-date" oninput="handleDateChange(this.value)" onchange="handleDateChange(this.value)" class="w-full px-3.5 py-2 rounded-xl border border-[#DFD6C4] bg-[#FAF7F2] text-sm font-medium text-stone-800">
           </div>
 
           <div dir="ltr" class="grid grid-cols-4 gap-2 text-center">
@@ -2353,6 +2353,13 @@
     }
 
     async function saveAllSettings() {
+      if (document.activeElement && document.activeElement.isContentEditable) {
+        document.activeElement.blur();
+      }
+      const dateInput = document.getElementById("cms-date");
+      if (dateInput && dateInput.value) {
+        editableConfig.wedding.date = dateInput.value;
+      }
       const topBtn = document.getElementById("btn-save-top");
       const origHtml = topBtn.innerHTML;
       topBtn.disabled = true;
