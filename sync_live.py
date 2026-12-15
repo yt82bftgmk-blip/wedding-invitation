@@ -15,7 +15,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 CONFIG_PATH = os.path.join(BASE_DIR, "config.json")
 UPLOADS_DIR = os.path.join(BASE_DIR, "public", "uploads")
 DB_PATH = os.path.join(BASE_DIR, "wedding.db")
-LIVE_URL = "https://nazar-sofia-wedding.onrender.com/api/backup"
+LIVE_URL = "https://brat-bot.tail0653f8.ts.net/api/backup"
 
 
 def main():

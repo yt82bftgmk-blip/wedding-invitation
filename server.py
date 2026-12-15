@@ -1638,7 +1638,9 @@ class WeddingHandler(SimpleHTTPRequestHandler):
             self.send_json({"error": "No bot token configured"}, status=400)
             return
 
-        webhook_url = "https://nazar-sofia-wedding.onrender.com/api/telegram-webhook"
+        host = self.headers.get("X-Forwarded-Host") or self.headers.get("Host") or "brat-bot.tail0653f8.ts.net"
+        host = host.split(",")[0].strip()
+        webhook_url = f"https://{host}/api/telegram-webhook"
         set_url = f"https://api.telegram.org/bot{bot_token}/setWebhook?url={urllib.parse.quote(webhook_url)}"
         try:
             req = urllib.request.Request(set_url)
