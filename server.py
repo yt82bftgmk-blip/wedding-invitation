@@ -14,15 +14,16 @@ import time
 import threading
 import urllib.request
 import urllib.parse
-from http.server import HTTPServer, SimpleHTTPRequestHandler
+from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from datetime import datetime
 
+HOST = os.environ.get("HOST", "127.0.0.1")
 PORT = int(os.environ.get("PORT", 8080))
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 PUBLIC_DIR = os.path.join(BASE_DIR, "public")
 UPLOADS_DIR = os.path.join(PUBLIC_DIR, "uploads")
-DB_PATH = os.path.join(BASE_DIR, "wedding.db")
-CONFIG_PATH = os.path.join(BASE_DIR, "config.json")
+DB_PATH = os.environ.get("WEDDING_DB_PATH", os.path.join(BASE_DIR, "wedding.db"))
+CONFIG_PATH = os.environ.get("WEDDING_CONFIG_PATH", os.path.join(BASE_DIR, "config.json"))
 
 os.makedirs(UPLOADS_DIR, exist_ok=True)
 
@@ -77,6 +78,85 @@ def load_config():
 def save_config(cfg):
     with open(CONFIG_PATH, "w", encoding="utf-8") as f:
         json.dump(cfg, f, ensure_ascii=False, indent=2)
+
+
+_RATE_LIMIT_STORE = {}
+_RATE_LIMIT_LOCK = threading.Lock()
+_PHONE_ALLOWED_RE = re.compile(r"^[0-9+\-\s().]{6,30}$")
+
+
+def is_rate_limited(client_ip, bucket, limit, window_sec):
+    """Sliding-window in-memory rate limiter keyed by (bucket, client_ip)."""
+    now = time.time()
+    key = (bucket, client_ip or "unknown")
+    with _RATE_LIMIT_LOCK:
+        timestamps = [t for t in _RATE_LIMIT_STORE.get(key, []) if now - t < window_sec]
+        if len(timestamps) >= limit:
+            _RATE_LIMIT_STORE[key] = timestamps
+            return True
+        timestamps.append(now)
+        _RATE_LIMIT_STORE[key] = timestamps
+        if len(_RATE_LIMIT_STORE) > 5000:
+            cutoff = now - 3600
+            stale = [k for k, v in _RATE_LIMIT_STORE.items() if not v or v[-1] < cutoff]
+            for k in stale:
+                del _RATE_LIMIT_STORE[k]
+    return False
+
+
+def validate_rsvp_payload(payload):
+    """Validate RSVP fields, enforce length bounds, and detect honeypot bots.
+    Returns (is_honeypot, error_message, cleaned_dict).
+    """
+    if not isinstance(payload, dict):
+        return False, "Invalid payload", None
+
+    if str(payload.get("website_url", "") or "").strip():
+        return True, None, None
+
+    first_name = str(payload.get("first_name", "") or "").strip()
+    last_name = str(payload.get("last_name", "") or "").strip()
+    phone = str(payload.get("phone", "") or "").strip()
+    attendance = str(payload.get("attendance", "attending") or "attending").strip()
+    message = str(payload.get("message", "") or "").strip()
+    language = str(payload.get("language", "ru") or "ru").strip()
+
+    if not first_name or not last_name or not phone:
+        return False, "First name, last name, and phone are required", None
+    if len(first_name) > 80 or len(last_name) > 80:
+        return False, "Name is too long (max 80 characters)", None
+    if not _PHONE_ALLOWED_RE.match(phone) or sum(c.isdigit() for c in phone) < 6:
+        return False, "Invalid phone number format", None
+    if attendance not in ("attending", "declined"):
+        return False, "Invalid attendance value", None
+    if language not in ("ru", "he"):
+        language = "ru"
+    if len(message) > 1000:
+        return False, "Message is too long (max 1000 characters)", None
+
+    try:
+        guests_count = int(payload.get("guests_count", 1))
+    except (TypeError, ValueError):
+        return False, "Invalid guests_count", None
+    if guests_count < 1 or guests_count > 20:
+        return False, "guests_count must be between 1 and 20", None
+
+    custom_answers = payload.get("custom_answers")
+    if not isinstance(custom_answers, dict):
+        custom_answers = {}
+    elif len(custom_answers) > 30 or len(json.dumps(custom_answers, ensure_ascii=False)) > 8192:
+        return False, "custom_answers is too large", None
+
+    return False, None, {
+        "first_name": first_name,
+        "last_name": last_name,
+        "phone": phone,
+        "attendance": attendance,
+        "guests_count": guests_count,
+        "message": message,
+        "language": language,
+        "custom_answers": custom_answers,
+    }
 
 
 _TRANSLATION_CACHE = {}
@@ -898,12 +978,27 @@ class WeddingHandler(SimpleHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
         self.end_headers()
 
+    def get_client_ip(self):
+        peer = self.client_address[0] if self.client_address else ""
+        if peer in ("127.0.0.1", "::1"):
+            xff = self.headers.get("X-Forwarded-For", "")
+            if xff:
+                return xff.split(",")[0].strip()
+        return peer
+
     def do_GET(self):
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
 
+        if ".." in path or "/." in path or path.startswith("/."):
+            self.send_error(404, "Not found")
+            return
+
         if path == "/" or path == "/index.html":
             self.send_file(os.path.join(PUBLIC_DIR, "index.html"), "text/html; charset=utf-8")
+            return
+        elif path == "/robots.txt":
+            self.send_file(os.path.join(PUBLIC_DIR, "robots.txt"), "text/plain; charset=utf-8")
             return
         elif path == "/admin" or path == "/admin.html":
             self.send_file(os.path.join(PUBLIC_DIR, "admin.html"), "text/html; charset=utf-8")
@@ -945,7 +1040,17 @@ class WeddingHandler(SimpleHTTPRequestHandler):
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
 
-        content_length = int(self.headers.get("Content-Length", 0))
+        try:
+            content_length = int(self.headers.get("Content-Length", 0))
+        except ValueError:
+            self.send_error(400, "Invalid Content-Length")
+            return
+
+        max_body = 15 * 1024 * 1024 if path in ("/api/upload-photo", "/api/restore") else 65536
+        if content_length < 0 or content_length > max_body:
+            self.send_json({"error": "Payload too large"}, status=413)
+            return
+
         body = self.rfile.read(content_length)
 
         try:
@@ -1003,9 +1108,13 @@ class WeddingHandler(SimpleHTTPRequestHandler):
         return auth_header == f"Bearer {expected_pass}"
 
     def handle_check_rsvp(self, payload):
-        first_name = payload.get("first_name", "").strip()
-        last_name = payload.get("last_name", "").strip()
-        phone = payload.get("phone", "").strip()
+        if is_rate_limited(self.get_client_ip(), "rsvp_check", limit=30, window_sec=600):
+            self.send_json({"error": "Too many requests"}, status=429)
+            return
+
+        first_name = str(payload.get("first_name", "") or "").strip()[:80]
+        last_name = str(payload.get("last_name", "") or "").strip()[:80]
+        phone = str(payload.get("phone", "") or "").strip()[:30]
 
         try:
             conn = sqlite3.connect(DB_PATH)
@@ -1026,22 +1135,28 @@ class WeddingHandler(SimpleHTTPRequestHandler):
             self.send_json({"registered": False})
 
     def handle_update_rsvp(self, payload):
-        rsvp_id = payload.get("rsvp_id")
-        first_name = payload.get("first_name", "").strip()
-        last_name = payload.get("last_name", "").strip()
-        phone = payload.get("phone", "").strip()
-        attendance = payload.get("attendance", "attending")
-        guests_count = int(payload.get("guests_count", 1))
-        message = payload.get("message", "").strip()
-        language = payload.get("language", "ru")
-        custom_answers = payload.get("custom_answers")
-        if not isinstance(custom_answers, dict):
-            custom_answers = {}
-        custom_answers_json = json.dumps(custom_answers, ensure_ascii=False)
-
-        if not first_name or not last_name or not phone:
-            self.send_json({"error": "First name, last name, and phone are required"}, status=400)
+        if is_rate_limited(self.get_client_ip(), "rsvp_write", limit=10, window_sec=600):
+            self.send_json({"error": "Too many requests, please wait"}, status=429)
             return
+
+        is_bot, err_msg, cleaned = validate_rsvp_payload(payload)
+        if is_bot:
+            self.send_json({"success": True, "id": 0, "message": "RSVP updated successfully"})
+            return
+        if err_msg:
+            self.send_json({"error": err_msg}, status=400)
+            return
+
+        rsvp_id = payload.get("rsvp_id")
+        first_name = cleaned["first_name"]
+        last_name = cleaned["last_name"]
+        phone = cleaned["phone"]
+        attendance = cleaned["attendance"]
+        guests_count = cleaned["guests_count"]
+        message = cleaned["message"]
+        language = cleaned["language"]
+        custom_answers = cleaned["custom_answers"]
+        custom_answers_json = json.dumps(custom_answers, ensure_ascii=False)
 
         phone_norm = normalize_phone(phone)
         full_name_norm = build_full_name_key(first_name, last_name)
@@ -1134,21 +1249,27 @@ class WeddingHandler(SimpleHTTPRequestHandler):
         })
 
     def handle_post_rsvp(self, payload):
-        first_name = payload.get("first_name", "").strip()
-        last_name = payload.get("last_name", "").strip()
-        phone = payload.get("phone", "").strip()
-        attendance = payload.get("attendance", "attending")
-        guests_count = int(payload.get("guests_count", 1))
-        message = payload.get("message", "").strip()
-        language = payload.get("language", "ru")
-        custom_answers = payload.get("custom_answers")
-        if not isinstance(custom_answers, dict):
-            custom_answers = {}
-        custom_answers_json = json.dumps(custom_answers, ensure_ascii=False)
-
-        if not first_name or not last_name or not phone:
-            self.send_json({"error": "First name, last name, and phone are required"}, status=400)
+        if is_rate_limited(self.get_client_ip(), "rsvp_write", limit=10, window_sec=600):
+            self.send_json({"error": "Too many requests, please wait"}, status=429)
             return
+
+        is_bot, err_msg, cleaned = validate_rsvp_payload(payload)
+        if is_bot:
+            self.send_json({"success": True, "id": 0, "telegram_sent": False, "message": "RSVP recorded successfully"})
+            return
+        if err_msg:
+            self.send_json({"error": err_msg}, status=400)
+            return
+
+        first_name = cleaned["first_name"]
+        last_name = cleaned["last_name"]
+        phone = cleaned["phone"]
+        attendance = cleaned["attendance"]
+        guests_count = cleaned["guests_count"]
+        message = cleaned["message"]
+        language = cleaned["language"]
+        custom_answers = cleaned["custom_answers"]
+        custom_answers_json = json.dumps(custom_answers, ensure_ascii=False)
 
         phone_norm = normalize_phone(phone)
         full_name_norm = build_full_name_key(first_name, last_name)
@@ -1631,6 +1752,10 @@ class WeddingHandler(SimpleHTTPRequestHandler):
         self.send_json({"ok": True})
 
     def handle_setup_webhook(self):
+        if not self.check_admin():
+            self.send_json({"error": "Unauthorized"}, status=401)
+            return
+
         cfg = load_config()
         tg = cfg.get("telegram", {})
         bot_token = tg.get("bot_token")
@@ -1661,6 +1786,10 @@ class WeddingHandler(SimpleHTTPRequestHandler):
             self.send_json({"error": str(e)}, status=500)
 
     def handle_sync_github(self):
+        if not self.check_admin():
+            self.send_json({"error": "Unauthorized"}, status=401)
+            return
+
         files_to_sync = ["public/index.html", "public/app.js", "public/style.css", "public/admin.html"]
         synced = []
         for rel_path in files_to_sync:
@@ -1713,7 +1842,7 @@ def auto_setup_webhook():
     bot_token = tg.get("bot_token")
     if not bot_token:
         return
-    webhook_url = "https://nazar-sofia-wedding.onrender.com/api/telegram-webhook"
+    webhook_url = "https://nazar-sofia.tail0653f8.ts.net/api/telegram-webhook"
     set_url = f"https://api.telegram.org/bot{bot_token}/setWebhook?url={urllib.parse.quote(webhook_url)}"
     try:
         req = urllib.request.Request(set_url)
@@ -1726,8 +1855,8 @@ def auto_setup_webhook():
 def run_server():
     init_db()
     threading.Thread(target=auto_setup_webhook, daemon=True).start()
-    server_address = ("", PORT)
-    httpd = HTTPServer(server_address, WeddingHandler)
+    server_address = (HOST, PORT)
+    httpd = ThreadingHTTPServer(server_address, WeddingHandler)
     print(f"==================================================")
     print(f"💍 Свадебное приложение Назара и Софии запущено!")
     print(f"🌐 Сайт приглашения:    http://localhost:{PORT}")

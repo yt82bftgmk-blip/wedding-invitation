@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
   <title>Редактор свадьбы | Назар & София</title>
 
   <!-- Fonts (identical to guest site) -->
@@ -2916,7 +2917,9 @@
 
     async function setupBotWebhook() {
       try {
-        const res = await fetch('/api/setup-webhook');
+        const res = await fetch('/api/setup-webhook', {
+          headers: { 'Authorization': `Bearer ${adminPass}` }
+        });
         const data = await res.json();
         if (res.ok && data.success) {
           alert("🎉 Интерактивные команды и кнопки активированы!");

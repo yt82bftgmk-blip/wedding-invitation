@@ -1417,7 +1417,8 @@ async function submitRSVP(event) {
     guests_count: guestsCount,
     message: message,
     language: currentLang,
-    custom_answers: customAnswers
+    custom_answers: customAnswers,
+    website_url: (document.getElementById("website_url")?.value || "").trim()
   };
 
   const isEditMode = editingRsvpId !== null;
