@@ -24,6 +24,7 @@ PUBLIC_DIR = os.path.join(BASE_DIR, "public")
 UPLOADS_DIR = os.path.join(PUBLIC_DIR, "uploads")
 DB_PATH = os.environ.get("WEDDING_DB_PATH", os.path.join(BASE_DIR, "wedding.db"))
 CONFIG_PATH = os.environ.get("WEDDING_CONFIG_PATH", os.path.join(BASE_DIR, "config.json"))
+ADMIN_PATH = os.environ.get("WEDDING_ADMIN_PATH", "/admin").rstrip("/") or "/admin"
 
 os.makedirs(UPLOADS_DIR, exist_ok=True)
 
@@ -1000,8 +1001,11 @@ class WeddingHandler(SimpleHTTPRequestHandler):
         elif path == "/robots.txt":
             self.send_file(os.path.join(PUBLIC_DIR, "robots.txt"), "text/plain; charset=utf-8")
             return
-        elif path == "/admin" or path == "/admin.html":
+        elif path == ADMIN_PATH or path == ADMIN_PATH + "/":
             self.send_file(os.path.join(PUBLIC_DIR, "admin.html"), "text/html; charset=utf-8")
+            return
+        elif path in ("/admin", "/admin.html", "/admin/"):
+            self.send_error(404, "Not found")
             return
         elif path == "/api/config":
             cfg = load_config()
