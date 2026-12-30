@@ -5,6 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
   <title>Свадьба Назара и Софии | חתונת נזר וסופיה</title>
+  <meta name="description" content="Приглашение на свадьбу Назара и Софии • הזמנה לחתונה של נזר וסופיה">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Свадьба Назара и Софии | חתונת נזר וסופיה">
+  <meta property="og:description" content="Мы приглашаем вас разделить радость самого счастливого дня нашей жизни! • אנו שמחים ונרגשים להזמינכם לחגוג עמנו!">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:locale:alternate" content="he_IL">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23FAF7F2' stroke='%23C5A059' stroke-width='3'/%3E%3Ctext x='32' y='40' text-anchor='middle' font-family='Georgia,serif' font-size='22' font-weight='bold' fill='%232D2926'%3EN%26amp;S%3C/text%3E%3C/svg%3E">
   
   <!-- Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -43,20 +51,20 @@
     }
   </script>
 
-  <link rel="stylesheet" href="/style.css?v=13">
+  <link rel="stylesheet" href="/style.css?v=14">
 </head>
 <body class="bg-[#FAF7F2] text-[#2D2926] font-sans antialiased selection:bg-champagne selection:text-white">
 
   <!-- Floating Romantic Music Player -->
-  <div id="music-player-container" class="fixed bottom-6 left-6 z-50 music-pill-enter">
-    <button id="btn-toggle-music" onclick="toggleMusic()" class="flex items-center gap-3 px-4 py-2.5 rounded-full bg-white/95 backdrop-blur-md border border-[#D4AF37]/50 shadow-2xl text-stone-800 hover:scale-105 transition-all group">
+  <div id="music-player-container" class="fixed bottom-4 left-4 sm:bottom-6 sm:left-6 z-50 music-pill-enter">
+    <button id="btn-toggle-music" onclick="toggleMusic()" class="flex items-center gap-2 sm:gap-3 px-3 py-2 sm:px-4 sm:py-2.5 rounded-full bg-white/95 backdrop-blur-md border border-[#D4AF37]/50 shadow-2xl text-stone-800 hover:scale-105 transition-all group">
       <!-- Spinning vinyl disk icon -->
       <div id="vinyl-icon" class="w-8 h-8 rounded-full bg-stone-900 border-2 border-champagne-gold flex items-center justify-center text-champagne-gold transition-transform shrink-0 animate-spin-slow">
         <i data-lucide="music" class="w-4 h-4 text-champagne-gold"></i>
       </div>
-      <div class="text-left text-xs pr-1">
+      <div class="text-left rtl:text-right text-xs pr-1">
         <div id="music-status-text" class="font-semibold text-stone-900">Остановить музыку ⏸</div>
-        <div class="text-[10px] text-stone-500">Романтическая мелодия</div>
+        <div class="hidden sm:block text-[10px] text-stone-500" data-i18n="music_subtitle">Романтическая мелодия</div>
       </div>
       <div id="music-eq" class="flex items-end gap-1 h-3.5 pl-1">
         <span class="w-1 bg-champagne-gold rounded-full eq-bar-1"></span>
@@ -64,7 +72,7 @@
         <span class="w-1 bg-champagne-gold rounded-full eq-bar-3"></span>
       </div>
     </button>
-    <audio id="wedding-audio" preload="auto"></audio>
+    <audio id="wedding-audio" preload="none"></audio>
   </div>
 
   <!-- Top Language Switcher Bar -->
@@ -381,14 +389,29 @@
 
         <!-- Navigation Buttons -->
         <div class="pt-4 flex flex-col sm:flex-row items-center justify-center gap-4">
-          <a id="btn-waze" href="https://waze.com/ul" target="_blank" class="w-full sm:w-auto inline-flex items-center justify-center gap-3 px-7 py-3.5 bg-[#33CCFF] hover:bg-[#20b4e6] text-white font-semibold rounded-full shadow-lg transition-all transform hover:-translate-y-0.5">
+          <a id="btn-waze" href="https://waze.com/ul" target="_blank" rel="noopener noreferrer" class="w-full sm:w-auto inline-flex items-center justify-center gap-3 px-7 py-3.5 bg-[#33CCFF] hover:bg-[#20b4e6] text-white font-semibold rounded-full shadow-lg transition-all transform hover:-translate-y-0.5">
             <i data-lucide="navigation" class="w-5 h-5"></i>
             <span data-i18n="btn_waze">Открыть в Waze</span>
           </a>
-          <a id="btn-maps" href="https://maps.google.com" target="_blank" class="w-full sm:w-auto inline-flex items-center justify-center gap-3 px-7 py-3.5 bg-stone-900 hover:bg-stone-800 text-white font-semibold rounded-full shadow-lg transition-all transform hover:-translate-y-0.5">
+          <a id="btn-maps" href="https://maps.google.com" target="_blank" rel="noopener noreferrer" class="w-full sm:w-auto inline-flex items-center justify-center gap-3 px-7 py-3.5 bg-stone-900 hover:bg-stone-800 text-white font-semibold rounded-full shadow-lg transition-all transform hover:-translate-y-0.5">
             <i data-lucide="map" class="w-5 h-5"></i>
             <span data-i18n="btn_maps">Открыть в Google Maps</span>
           </a>
+        </div>
+
+        <!-- Add to Calendar -->
+        <div class="pt-4 border-t border-[#E8DFC9]/70 space-y-2.5">
+          <div class="text-xs text-stone-500 font-medium" data-i18n="calendar_label">Сохранить дату в календарь:</div>
+          <div class="flex flex-wrap items-center justify-center gap-2.5">
+            <a id="btn-gcal" href="#" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white hover:bg-[#FAF7F2] border border-[#E8DFC9] text-stone-800 text-xs font-semibold shadow-sm transition-all">
+              <i data-lucide="calendar-plus" class="w-3.5 h-3.5 text-champagne-gold"></i>
+              <span data-i18n="btn_add_gcal">Google Календарь</span>
+            </a>
+            <button type="button" id="btn-ical" onclick="downloadWeddingIcs()" class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white hover:bg-[#FAF7F2] border border-[#E8DFC9] text-stone-800 text-xs font-semibold shadow-sm transition-all cursor-pointer">
+              <i data-lucide="calendar-check" class="w-3.5 h-3.5 text-champagne-gold"></i>
+              <span data-i18n="btn_add_ical">Apple / iCal (.ics)</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -839,7 +862,7 @@
           <h3 class="font-serif text-3xl font-bold text-stone-900" data-i18n="already_reg_title">Вы уже зарегистрированы!</h3>
           <p id="already-reg-reason" class="text-stone-700 max-w-md mx-auto text-sm font-medium leading-relaxed"></p>
           <div id="already-reg-details" class="max-w-md mx-auto p-4 rounded-2xl bg-[#FAF7F2] border border-[#E8DFC9] text-sm text-stone-800 space-y-1.5"></div>
-          <p id="already-reg-note" class="text-stone-500 max-w-md mx-auto text-xs leading-relaxed">
+          <p id="already-reg-note" class="text-stone-500 max-w-md mx-auto text-xs leading-relaxed" data-i18n="already_reg_note_default">
             Повторная регистрация не нужна. Если вы хотите отменить или изменить запись, пожалуйста, напишите нам.
           </p>
           <div class="flex flex-col sm:flex-row items-center justify-center gap-3 pt-1">
@@ -852,7 +875,6 @@
             </button>
           </div>
         </div>
-          </div>
         </div>
       </div>
     </div>
@@ -860,7 +882,7 @@
 
   <!-- Footer -->
   <footer class="py-12 border-t border-[#E8DFC9] text-center text-stone-500 text-xs space-y-3 bg-[#F5EFEB]/60">
-    <div class="font-serif text-xl font-bold text-stone-900">Назар & София</div>
+    <div id="footer-names" class="font-serif text-xl font-bold text-stone-900" data-i18n="names_title">Назар & София</div>
     <div data-i18n="footer_love">С любовью и благодарностью к каждому гостю ❤️</div>
   </footer>
 
@@ -891,9 +913,9 @@
 
       <!-- Footer Note -->
       <div class="pt-3 border-t border-stone-100 flex items-center justify-between gap-2 text-xs text-stone-400">
-        <span>❤️ Назар & София</span>
+        <span id="modal-footer-names">❤️ Назар & София</span>
         <button type="button" onclick="closePhotoStory()" class="px-4 py-1.5 rounded-full bg-[#FAF7F2] hover:bg-stone-100 border border-[#E8DFC9] text-stone-800 font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer">
-          <span>Закрыть</span>
+          <span data-i18n="btn_close">Закрыть</span>
           <i data-lucide="x" class="w-3.5 h-3.5"></i>
         </button>
       </div>
@@ -961,6 +983,6 @@
     </div>
   </div>
 
-  <script src="/app.js?v=34"></script>
+  <script src="/app.js?v=35"></script>
 </body>
 </html>

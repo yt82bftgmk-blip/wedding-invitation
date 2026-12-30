@@ -131,6 +131,15 @@ const translations = {
     welcome_p1: "Мы бесконечно рады видеть вас на странице нашего свадебного приглашения! Вы попали на сайт записи на наше торжество — подтвердить своё присутствие и оставить нам тёплые пожелания вы сможете в самом низу страницы.",
     welcome_p2: "А перед этим мы хотим вкратце рассказать вам нашу историю — о том, как всё начиналось и какие счастливые моменты привели нас к этому дню.",
     welcome_btn_story: "Читать нашу историю",
+    music_subtitle: "Романтическая мелодия",
+    btn_close: "Закрыть",
+    calendar_label: "Сохранить дату в календарь:",
+    btn_add_gcal: "Google Календарь",
+    btn_add_ical: "Apple / iCal (.ics)",
+    already_reg_note_default: "Повторная регистрация не нужна. Если вы хотите отменить или изменить запись, пожалуйста, напишите нам.",
+    err_submit_prefix: "Ошибка отправки: ",
+    err_check_data: "Пожалуйста, проверьте данные",
+    err_network: "Не удалось отправить форму. Проверьте соединение с сервером.",
 
     footer_love: "С любовью и благодарностью к каждому гостю ❤️"
   },
@@ -266,6 +275,15 @@ const translations = {
     welcome_p1: "אנו שמחים ונרגשים לראות אתכם בדף ההזמנה לחתונה שלנו! הגעתם לדף אישור ההגעה לאירוע — תוכלו לאשר את הגעתכם ולהשאיר לנו ברכה חמה בתחתית העמוד.",
     welcome_p2: "ולפני כן, נשמח לספר לכם בקצרה את הסיפור שלנו — איך הכול התחיל ואילו רגעים מאושרים הובילו אותנו ליום המיוחד הזה.",
     welcome_btn_story: "לקרוא את הסיפור שלנו",
+    music_subtitle: "מנגינה רומנטית",
+    btn_close: "סגירה",
+    calendar_label: "שמירת התאריך ביומן:",
+    btn_add_gcal: "יומן Google",
+    btn_add_ical: "Apple / iCal (.ics)",
+    already_reg_note_default: "אין צורך להירשם שוב. אם ברצונכם לבטל או לעדכן את הרישום, אנא כתבו לנו.",
+    err_submit_prefix: "שגיאה בשליחה: ",
+    err_check_data: "אנא בדקו את הפרטים",
+    err_network: "לא ניתן לשלוח את הטופס. אנא בדקו את החיבור לשרת.",
 
     footer_love: "באהבה והערכה רבה לכל אחד ואחת מכם ❤️"
   }
@@ -279,9 +297,16 @@ let editingRsvpId = null;
 let pendingExistingRsvp = null;
 
 document.addEventListener("DOMContentLoaded", () => {
+  try {
+    const savedLang = localStorage.getItem("wedding_lang");
+    if (savedLang === "he" || savedLang === "ru") {
+      currentLang = savedLang;
+    }
+  } catch (e) {}
   if (window.lucide) {
     lucide.createIcons();
   }
+  setLanguage(currentLang, false);
   fetchConfig().then(() => restoreSavedRegistrationState());
   startCountdown();
   initMusicAutoPlay();
@@ -482,6 +507,12 @@ function openPhotoStory(index) {
   title.textContent = isHe ? story.title_he : story.title_ru;
   desc.textContent = isHe ? story.story_he : story.story_ru;
   if (badge) badge.textContent = isHe ? "זיכרון של נזר וסופיה" : "Воспоминание Назара и Софии";
+  const modalFooterNames = document.getElementById("modal-footer-names");
+  if (modalFooterNames) {
+    const groom = isHe ? (weddingConfig?.groom_he || "נזר") : (weddingConfig?.groom_ru || weddingConfig?.groom || "Назар");
+    const bride = isHe ? (weddingConfig?.bride_he || "סופיה") : (weddingConfig?.bride_ru || weddingConfig?.bride || "София");
+    modalFooterNames.textContent = isHe ? `❤️ ${bride} ו${groom}` : `❤️ ${groom} & ${bride}`;
+  }
 
   modal.classList.remove("opacity-0", "pointer-events-none");
   modal.classList.add("opacity-100", "pointer-events-auto");
@@ -533,7 +564,7 @@ async function fetchConfig() {
         weddingTargetDate = new Date(weddingConfig.date).getTime();
         formatDisplayDate(weddingConfig.date);
       }
-      setLanguage(currentLang);
+      setLanguage(currentLang, false);
       applyConfig();
       applyPhotos();
     }
@@ -640,8 +671,21 @@ function applyConfig() {
   const bride = isHe ? (weddingConfig.bride_he || "סופיה") : (weddingConfig.bride_ru || weddingConfig.bride || "София");
 
   const namesEl = document.getElementById("names-title");
+  const displayNames = isHe ? `${bride} ו${groom}` : `${groom} & ${bride}`;
   if (namesEl) {
-    namesEl.textContent = isHe ? `${bride} ו${groom}` : `${groom} & ${bride}`;
+    namesEl.textContent = displayNames;
+  }
+  const footerNamesEl = document.getElementById("footer-names");
+  if (footerNamesEl) {
+    footerNamesEl.textContent = displayNames;
+  }
+  const modalFooterNamesEl = document.getElementById("modal-footer-names");
+  if (modalFooterNamesEl) {
+    modalFooterNamesEl.textContent = `❤️ ${displayNames}`;
+  }
+  const modalBadgeEl = document.getElementById("modal-badge-text");
+  if (modalBadgeEl) {
+    modalBadgeEl.textContent = isHe ? "זיכרון של נזר וסופיה" : "Воспоминание Назара и Софии";
   }
 
   const venueTitle = document.getElementById("venue-title");
@@ -706,10 +750,83 @@ function applyConfig() {
   if (weddingConfig.date) {
     formatDisplayDate(weddingConfig.date);
   }
+  updateCalendarLinks();
 }
 
-function setLanguage(lang) {
+function getWeddingCalendarEvent() {
+  const isHe = currentLang === 'he';
+  const groom = isHe ? (weddingConfig?.groom_he || "נזר") : (weddingConfig?.groom_ru || weddingConfig?.groom || "Назар");
+  const bride = isHe ? (weddingConfig?.bride_he || "סופיה") : (weddingConfig?.bride_ru || weddingConfig?.bride || "София");
+  const title = isHe ? `חתונת ${bride} ו${groom}` : `Свадьба ${groom} и ${bride}`;
+  const venue = isHe
+    ? [weddingConfig?.venue_name_he, weddingConfig?.venue_city_he].filter(Boolean).join(", ")
+    : [weddingConfig?.venue_name_ru, weddingConfig?.venue_city_ru].filter(Boolean).join(", ");
+  const desc = isHe
+    ? `הזמנה לחתונה של ${bride} ו${groom}. נשמח לחגוג יחד!`
+    : `Свадьба ${groom} и ${bride}. Будем счастливы видеть вас!`;
+  const start = new Date(weddingConfig?.date || "2027-05-28T18:00:00");
+  const safeStart = isNaN(start.getTime()) ? new Date("2027-05-28T18:00:00") : start;
+  const end = new Date(safeStart.getTime() + 6 * 60 * 60 * 1000);
+  const pad = n => String(n).padStart(2, "0");
+  const fmtLocal = d =>
+    `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00`;
+  return {
+    title,
+    venue: venue || "Israel",
+    desc,
+    startStr: fmtLocal(safeStart),
+    endStr: fmtLocal(end)
+  };
+}
+
+function updateCalendarLinks() {
+  const btnGcal = document.getElementById("btn-gcal");
+  if (!btnGcal) return;
+  const ev = getWeddingCalendarEvent();
+  const params = new URLSearchParams({
+    action: "TEMPLATE",
+    text: ev.title,
+    dates: `${ev.startStr}/${ev.endStr}`,
+    details: ev.desc,
+    location: ev.venue
+  });
+  btnGcal.href = `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
+
+function downloadWeddingIcs() {
+  const ev = getWeddingCalendarEvent();
+  const esc = s => String(s || "").replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
+  const ics = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Nazar and Sofia Wedding//Invitation//EN",
+    "BEGIN:VEVENT",
+    `DTSTART:${ev.startStr}`,
+    `DTEND:${ev.endStr}`,
+    `SUMMARY:${esc(ev.title)}`,
+    `LOCATION:${esc(ev.venue)}`,
+    `DESCRIPTION:${esc(ev.desc)}`,
+    "END:VEVENT",
+    "END:VCALENDAR"
+  ].join("\r\n");
+  const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "nazar-sofia-wedding.ics";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function setLanguage(lang, persist = true) {
   currentLang = lang;
+  if (persist) {
+    try {
+      localStorage.setItem("wedding_lang", lang);
+    } catch (e) {}
+  }
   const html = document.documentElement;
   const dict = translations[lang];
 
@@ -761,6 +878,7 @@ function setLanguage(lang) {
 
   applyConfig();
   applyPhotos();
+  updateCalendarLinks();
   updateMusicUI(isMusicPlaying);
 
   if (window.lucide) {
@@ -956,21 +1074,27 @@ function validatePhoneNumber() {
   if (currentPhoneFormat === 'il_intl') {
     const effectiveDigits = digits.startsWith('972') ? digits.slice(3) : digits;
     if (effectiveDigits.length !== 9) {
-      alert(isHe ? "אנא הזינו 9 ספרות מלאות אחרי קידומת 972+ (לדוגמה: 50-123-4567)" : "Пожалуйста, введите все 9 цифр израильского номера после +972 (например: +972 50-123-4567)");
-      input.focus();
+      showRsvpValidationError(
+        isHe ? "אנא הזינו 9 ספרות מלאות אחרי קידומת 972+ (לדוגמה: 50-123-4567)" : "Пожалуйста, введите все 9 цифр израильского номера после +972 (например: +972 50-123-4567)",
+        input
+      );
       return false;
     }
   } else if (currentPhoneFormat === 'il_local') {
     if (digits.length !== 10 || !digits.startsWith('05')) {
-      alert(isHe ? "אנא הזינו 10 ספרות המתחילות ב-05 (לדוגמה: 058-123-4567)" : "Пожалуйста, введите 10 цифр израильского номера (начиная с 05, например: 058-123-4567)");
-      input.focus();
+      showRsvpValidationError(
+        isHe ? "אנא הזינו 10 ספרות המתחילות ב-05 (לדוגמה: 058-123-4567)" : "Пожалуйста, введите 10 цифр израильского номера (начиная с 05, например: 058-123-4567)",
+        input
+      );
       return false;
     }
   } else if (currentPhoneFormat === 'ru') {
     const effectiveDigits = (digits.startsWith('7') || digits.startsWith('8')) ? digits.slice(1) : digits;
     if (effectiveDigits.length !== 10) {
-      alert(isHe ? "אנא הזינו 10 ספרות מלאות עבור מספר טלפון רוסי" : "Пожалуйста, введите все 10 цифр российского номера (после +7)");
-      input.focus();
+      showRsvpValidationError(
+        isHe ? "אנא הזינו 10 ספרות מלאות עבור מספר טלפון רוסי" : "Пожалуйста, введите все 10 цифр российского номера (после +7)",
+        input
+      );
       return false;
     }
   }
@@ -1489,11 +1613,14 @@ async function submitRSVP(event) {
       }
       showRsvpValidationError(serverMsg, matchedInput);
     } else {
-      alert("Ошибка отправки: " + (data.message_ru || data.error || "Пожалуйста, проверьте данные"));
+      const serverErr = currentLang === 'he'
+        ? (data.message_he || data.message_ru || data.error || dict.err_check_data)
+        : (data.message_ru || data.error || dict.err_check_data);
+      showRsvpValidationError((dict.err_submit_prefix || "Ошибка отправки: ") + serverErr);
     }
   } catch (err) {
     console.error("Submission failed:", err);
-    alert("Не удалось отправить форму. Проверьте соединение с сервером.");
+    showRsvpValidationError(dict.err_network || "Не удалось отправить форму. Проверьте соединение с сервером.");
   } finally {
     btn.disabled = false;
     if (editingRsvpId === null) {

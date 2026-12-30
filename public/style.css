@@ -455,3 +455,15 @@ input:focus, textarea:focus, select:focus {
     transition: none !important;
   }
 }
+
+/* Compact music pill positioning on narrow mobile screens */
+@media (max-width: 640px) {
+  #music-player-container {
+    bottom: 1rem;
+    left: 1rem;
+  }
+  [dir="rtl"] #music-player-container {
+    left: auto;
+    right: 1rem;
+  }
+}
